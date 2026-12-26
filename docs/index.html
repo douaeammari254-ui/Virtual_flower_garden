@@ -1,1 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Virtual Flower Garden</title>
 
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+            font-family: Arial;
+            color: white;
+            background: #24132f;
+        }
+
+        h1 {
+            color: pink;
+        }
+
+        video {
+            width: 90%;
+            max-width: 600px;
+            border-radius: 20px;
+            transform: scaleX(-1);
+        }
+
+        button {
+            padding: 14px 25px;
+            margin: 20px;
+            border: none;
+            border-radius: 20px;
+            background: #e879b5;
+            color: white;
+            font-size: 16px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>🌸 Virtual Flower Garden 🌸</h1>
+    <p>Let's start our magical garden!</p>
+
+    <video id="camera" autoplay playsinline></video>
+
+    <br>
+
+    <button onclick="startCamera()">Start Camera</button>
+
+    <script>
+        async function startCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: "user" },
+                    audio: false
+                });
+
+                document.getElementById("camera").srcObject = stream;
+
+            } catch (error) {
+                alert("Camera error: " + error.message);
+            }
+        }
+    </script>
+
+</body>
+</html>
