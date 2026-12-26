@@ -14,25 +14,28 @@ body {
     text-align: center;
     font-family: Arial, sans-serif;
     color: white;
-    background: radial-gradient(circle, #48245f, #160d24);
+    background:
+      radial-gradient(ellipse at top, #713b91, #241334 55%, #10091c);
+    min-height: 100vh;
 }
 
 h1 {
-    color: #ffb6ed;
-    text-shadow: 0 0 15px #f05bff;
+    color: #ffd0fa;
+    text-shadow: 0 0 12px #ff5be8, 0 0 30px #a64cff;
 }
 
-p { color: #e8c9ff; }
+p { color: #f0d5ff; }
 
 .camera-container {
     position: relative;
     width: 95%;
-    max-width: 650px;
+    max-width: 750px;
     margin: 20px auto;
     overflow: hidden;
-    border: 2px solid #df8bff;
-    border-radius: 20px;
-    box-shadow: 0 0 25px #b94aff;
+    border: 2px solid #ed9aff;
+    border-radius: 22px;
+    box-shadow: 0 0 18px #c34aff, 0 0 45px #8c35bd;
+    background: #160d22;
 }
 
 video, canvas {
@@ -46,20 +49,27 @@ canvas {
     position: absolute;
     top: 0;
     left: 0;
+    pointer-events: none;
 }
 
 button {
-    padding: 14px 25px;
-    border: none;
-    border-radius: 25px;
-    background: linear-gradient(90deg, #e879d5, #9e69ff);
+    padding: 15px 28px;
+    border: 1px solid #ffd0fa;
+    border-radius: 30px;
+    background: linear-gradient(100deg, #e65acb, #9255ff);
     color: white;
-    font-size: 16px;
+    font-size: 17px;
+    font-weight: bold;
     cursor: pointer;
+    box-shadow: 0 0 20px #d65bff;
+}
+
+button:disabled {
+    opacity: 0.7;
 }
 
 #status {
-    color: #ffd6fa;
+    color: #ffe1ff;
     font-size: 14px;
 }
 </style>
@@ -92,6 +102,12 @@ const button = document.getElementById("startButton");
 
 let handLandmarker;
 let lastVideoTime = -1;
+let detectedHands = [];
+let particles = [];
+let lastParticleTime = 0;
+let flowerBirth = {};
+
+const tips = [4, 8, 12, 16, 20];
 
 async function startMagic() {
     button.disabled = true;
@@ -101,8 +117,9 @@ async function startMagic() {
         const stream = await navigator.mediaDevices.getUserMedia({
             video: {
                 facingMode: "user",
-                width: { ideal: 1280 },
-                height: { ideal: 720 }
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+                frameRate: { ideal: 30 }
             },
             audio: false
         });
@@ -114,6 +131,9 @@ async function startMagic() {
         });
 
         await video.play();
+
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
 
         const vision = await FilesetResolver.forVisionTasks(
             "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
@@ -131,9 +151,6 @@ async function startMagic() {
             }
         );
 
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-
         status.textContent = "Show your hands to the camera! 🌷";
         button.textContent = "✨ Magic activated ✨";
 
@@ -146,68 +163,173 @@ async function startMagic() {
     }
 }
 
-function drawFlower(x, y, time) {
-    const pulse = 1 + Math.sin(time / 180) * 0.10;
-    const size = 17 * pulse;
+// Draw one magical petal
+function drawPetal(size, color1, color2) {
+    const gradient = ctx.createLinearGradient(
+        0, -size, 0, size
+    );
+
+    gradient.addColorStop(0, "#ffffff");
+    gradient.addColorStop(0.3, color1);
+    gradient.addColorStop(1, color2);
+
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.ellipse(
+        0, -size * 0.65,
+        size * 0.34, size * 0.68,
+        0, 0, Math.PI * 2
+    );
+    ctx.fill();
+}
+
+// Draw the magical flower
+function drawFlower(x, y, time, growth) {
+    const pulse = 1 + Math.sin(time / 250) * 0.07;
+    const size = 25 * pulse * growth;
+    const rotation = time / 1800;
 
     ctx.save();
     ctx.translate(x, y);
+    ctx.rotate(rotation);
 
-    // Magical glow
-    ctx.shadowBlur = 25;
-    ctx.shadowColor = "#f28cff";
+    // Large magical glow
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = "#d95cff";
+    ctx.shadowColor = "#ec65ff";
+    ctx.shadowBlur = 35;
 
-    // Petals
-    for (let i = 0; i < 8; i++) {
-        ctx.rotate(Math.PI / 4);
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 1.5, 0, Math.PI * 2);
+    ctx.fill();
 
-        const gradient = ctx.createRadialGradient(
-            0, -size, 2,
-            0, -size, size
-        );
+    ctx.globalAlpha = 1;
 
-        gradient.addColorStop(0, "#ffffff");
-        gradient.addColorStop(0.4, "#ffb6ef");
-        gradient.addColorStop(1, "#b46bff");
+    // Outer petals
+    ctx.shadowColor = "#f56bff";
+    ctx.shadowBlur = 22;
 
-        ctx.fillStyle = gradient;
-        ctx.beginPath();
-        ctx.ellipse(0, -size, size * 0.42, size * 0.8, 0, 0,
-                    Math.PI * 2);
-        ctx.fill();
+    for (let i = 0; i < 10; i++) {
+        ctx.save();
+        ctx.rotate(i * Math.PI * 2 / 10);
+        drawPetal(size, "#ffb2f3", "#a84aff");
+        ctx.restore();
     }
 
-    // Flower center
+    // Inner petals
+    for (let i = 0; i < 8; i++) {
+        ctx.save();
+        ctx.rotate(i * Math.PI * 2 / 8 + 0.2);
+        ctx.scale(0.65, 0.65);
+        drawPetal(size, "#ffffff", "#ed72e9");
+        ctx.restore();
+    }
+
+    // Bright golden center
     ctx.shadowColor = "#fff5a0";
-    ctx.shadowBlur = 20;
-    ctx.fillStyle = "#fff4a6";
+    ctx.shadowBlur = 25;
+
+    const center = ctx.createRadialGradient(
+        0, 0, 1, 0, 0, size * 0.3
+    );
+
+    center.addColorStop(0, "#ffffff");
+    center.addColorStop(0.5, "#fff5a0");
+    center.addColorStop(1, "#ffb83d");
+
+    ctx.fillStyle = center;
     ctx.beginPath();
-    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+    ctx.arc(0, 0, size * 0.27, 0, Math.PI * 2);
     ctx.fill();
+
+    // Tiny glowing dots around the flower
+    for (let i = 0; i < 8; i++) {
+        const angle = time / 900 + i * Math.PI / 4;
+        const distance = size * 1.15;
+
+        ctx.fillStyle = "#fff6bc";
+        ctx.shadowBlur = 15;
+        ctx.beginPath();
+        ctx.arc(
+            Math.cos(angle) * distance,
+            Math.sin(angle) * distance,
+            2.5 * growth,
+            0, Math.PI * 2
+        );
+        ctx.fill();
+    }
 
     ctx.restore();
 }
 
-function drawSparkles(x, y, time) {
-    for (let i = 0; i < 5; i++) {
-        const angle = time / 350 + i * Math.PI * 2 / 5;
-        const distance = 28 + Math.sin(time / 200 + i) * 8;
+// Add floating magical particles
+function createParticles(x, y) {
+    for (let i = 0; i < 3; i++) {
+        particles.push({
+            x: x + (Math.random() - 0.5) * 35,
+            y: y + (Math.random() - 0.5) * 35,
+            vx: (Math.random() - 0.5) * 1.5,
+            vy: -Math.random() * 1.8 - 0.3,
+            life: 1,
+            size: Math.random() * 4 + 2,
+            color: Math.random() > 0.5
+                ? "#ffb7f4" : "#c69aff"
+        });
+    }
 
-        const sx = x + Math.cos(angle) * distance;
-        const sy = y + Math.sin(angle) * distance;
+    if (particles.length > 250) {
+        particles.splice(0, particles.length - 250);
+    }
+}
+
+// Draw floating particles
+function drawParticles() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.012;
 
         ctx.save();
-        ctx.globalAlpha = 0.5 + Math.sin(time / 150 + i) * 0.4;
-        ctx.fillStyle = "#fff3a8";
-        ctx.shadowBlur = 12;
-        ctx.shadowColor = "#ffffff";
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 18;
 
         ctx.beginPath();
-        ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.restore();
+
+        if (p.life <= 0) {
+            particles.splice(i, 1);
+        }
     }
+}
+
+// Draw four-point magical stars
+function drawStar(x, y, size, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "#fff6c9";
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 18;
+
+    ctx.beginPath();
+    ctx.moveTo(x, y - size);
+    ctx.quadraticCurveTo(x + size * 0.15, y - size * 0.15,
+                         x + size, y);
+    ctx.quadraticCurveTo(x + size * 0.15, y + size * 0.15,
+                         x, y + size);
+    ctx.quadraticCurveTo(x - size * 0.15, y + size * 0.15,
+                         x - size, y);
+    ctx.quadraticCurveTo(x - size * 0.15, y - size * 0.15,
+                         x, y - size);
+    ctx.fill();
+
+    ctx.restore();
 }
 
 function detectHands() {
@@ -218,33 +340,67 @@ function detectHands() {
 
     const now = performance.now();
 
+    // Detect hands whenever a new video frame arrives
     if (video.currentTime !== lastVideoTime) {
         lastVideoTime = video.currentTime;
 
         const results = handLandmarker.detectForVideo(video, now);
-
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-        const tips = [4, 8, 12, 16, 20];
-
-        if (results.landmarks.length > 0) {
-            status.textContent = "Magic flowers are growing! 🌸";
-
-            for (const hand of results.landmarks) {
-                for (const tip of tips) {
-                    const point = hand[tip];
-
-                    const x = point.x * canvas.width;
-                    const y = point.y * canvas.height;
-
-                    drawFlower(x, y, now);
-                    drawSparkles(x, y, now);
-                }
-            }
-        } else {
-            status.textContent = "Show your hands to grow flowers 🌱";
-        }
+        detectedHands = results.landmarks || [];
     }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (detectedHands.length > 0) {
+        status.textContent = "Magic flowers are growing! 🌸";
+
+        detectedHands.forEach((hand, handIndex) => {
+            tips.forEach((tip, tipIndex) => {
+                const point = hand[tip];
+
+                const x = point.x * canvas.width;
+                const y = point.y * canvas.height;
+
+                const key = handIndex + "-" + tipIndex;
+
+                if (!flowerBirth[key]) {
+                    flowerBirth[key] = now;
+                }
+
+                // Flower grows when it first appears
+                const growth = Math.min(
+                    1, (now - flowerBirth[key]) / 650
+                );
+
+                drawFlower(x, y, now, growth);
+
+                if (now - lastParticleTime > 75) {
+                    createParticles(x, y);
+                }
+
+                // Extra floating stars
+                for (let i = 0; i < 3; i++) {
+                    const angle = now / 600 + i * 2.1 + tipIndex;
+                    const distance = 45 + Math.sin(now / 300 + i) * 12;
+
+                    const sx = x + Math.cos(angle) * distance;
+                    const sy = y + Math.sin(angle) * distance;
+
+                    drawStar(
+                        sx, sy,
+                        4 + Math.sin(now / 150 + i) * 2,
+                        0.5 + Math.sin(now / 200 + i) * 0.4
+                    );
+                }
+            });
+        });
+
+        lastParticleTime = now;
+    } else {
+        status.textContent = "Show your hands to grow flowers 🌱";
+        flowerBirth = {};
+    }
+
+    drawParticles();
 
     requestAnimationFrame(detectHands);
 }
