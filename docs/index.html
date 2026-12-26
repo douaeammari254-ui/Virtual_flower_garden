@@ -3,137 +3,226 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Magical Flower Garden</title>
+<title>Magical New Year 2027</title>
 
 <style>
 * { box-sizing: border-box; }
 
 body {
     margin: 0;
-    padding: 20px 10px;
-    text-align: center;
-    font-family: Arial, sans-serif;
-    color: white;
-    background:
-      radial-gradient(ellipse at top, #713b91, #241334 55%, #10091c);
-    min-height: 100vh;
-}
-
-h1 {
-    color: #ffd0fa;
-    text-shadow: 0 0 12px #ff5be8, 0 0 30px #a64cff;
-}
-
-p { color: #f0d5ff; }
-
-.camera-container {
-    position: relative;
-    width: 95%;
-    max-width: 750px;
-    margin: 20px auto;
     overflow: hidden;
-    border: 2px solid #ed9aff;
-    border-radius: 22px;
-    box-shadow: 0 0 18px #c34aff, 0 0 45px #8c35bd;
-    background: #160d22;
+    background: #08051b;
+    color: white;
+    font-family: Arial, sans-serif;
 }
 
-video, canvas {
-    display: block;
+#camera, #magic {
+    position: fixed;
+    inset: 0;
     width: 100%;
-    height: auto;
+    height: 100%;
+}
+
+#camera {
+    object-fit: cover;
     transform: scaleX(-1);
 }
 
-canvas {
-    position: absolute;
-    top: 0;
-    left: 0;
+#magic {
+    transform: scaleX(-1);
     pointer-events: none;
 }
 
-button {
-    padding: 15px 28px;
-    border: 1px solid #ffd0fa;
-    border-radius: 30px;
-    background: linear-gradient(100deg, #e65acb, #9255ff);
-    color: white;
-    font-size: 17px;
-    font-weight: bold;
-    cursor: pointer;
-    box-shadow: 0 0 20px #d65bff;
-}
-
-button:disabled {
-    opacity: 0.7;
+h1 {
+    position: fixed;
+    top: 18px;
+    width: 100%;
+    text-align: center;
+    color: #e7c5ff;
+    text-shadow: 0 0 18px #ad50ff;
+    font-size: 25px;
+    z-index: 3;
 }
 
 #status {
-    color: #ffe1ff;
-    font-size: 14px;
+    position: fixed;
+    bottom: 90px;
+    width: 100%;
+    text-align: center;
+    color: #fff0ff;
+    z-index: 3;
+    padding: 0 12px;
 }
+
+button {
+    position: fixed;
+    bottom: 25px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 4;
+    border: 1px solid white;
+    border-radius: 30px;
+    padding: 14px 25px;
+    color: white;
+    background: linear-gradient(90deg, #a23cff, #e34bbf);
+    font-size: 16px;
+    font-weight: bold;
+}
+
 </style>
 </head>
 
 <body>
 
-<h1>🌸 Magical Flower Garden 🌸</h1>
-<p>Move your hands and watch the magic!</p>
+<h1>🌍 Magical New Year 2027 ✨</h1>
 
-<div class="camera-container">
-    <video id="camera" autoplay playsinline muted></video>
-    <canvas id="effects"></canvas>
-</div>
+<video id="camera" autoplay playsinline muted></video>
+<div id="magic"></div>
 
-<button id="startButton">✨ Start Magic ✨</button>
-<p id="status">Ready to grow flowers?</p>
+<p id="status">Prête à faire apparaître la magie ?</p>
+<button id="start">✨ Start Magic ✨</button>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</script>
 
 <script type="module">
+import * as THREE from "three";
+
 import {
     FilesetResolver,
     HandLandmarker
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
 const video = document.getElementById("camera");
-const canvas = document.getElementById("effects");
-const ctx = canvas.getContext("2d");
+const container = document.getElementById("magic");
 const status = document.getElementById("status");
-const button = document.getElementById("startButton");
+const button = document.getElementById("start");
 
 let handLandmarker;
+let visible = false;
+let previousCenter = null;
 let lastVideoTime = -1;
-let detectedHands = [];
-let particles = [];
-let lastParticleTime = 0;
-let flowerBirth = {};
 
-const tips = [4, 8, 12, 16, 20];
+const scene = new THREE.Scene();
+
+const camera3D = new THREE.PerspectiveCamera(
+    45,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    100
+);
+
+camera3D.position.z = 5;
+
+const renderer = new THREE.WebGLRenderer({
+    alpha: true,
+    antialias: true
+});
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+container.appendChild(renderer.domElement);
+
+// Lighting
+scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+sun.position.set(3, 2, 5);
+scene.add(sun);
+
+// Planet group
+const planetGroup = new THREE.Group();
+scene.add(planetGroup);
+
+// Earth
+const textureLoader = new THREE.TextureLoader();
+
+const earthTexture = textureLoader.load(
+    "https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg"
+);
+
+const earthGeometry = new THREE.SphereGeometry(1, 64, 64);
+
+const earthMaterial = new THREE.MeshStandardMaterial({
+    map: earthTexture,
+    roughness: 0.85,
+    metalness: 0.05
+});
+
+const earth = new THREE.Mesh(earthGeometry, earthMaterial);
+planetGroup.add(earth);
+
+// Blue atmosphere
+const atmosphere = new THREE.Mesh(
+    new THREE.SphereGeometry(1.07, 64, 64),
+    new THREE.MeshBasicMaterial({
+        color: 0x4e9dff,
+        transparent: true,
+        opacity: 0.16,
+        side: THREE.BackSide
+    })
+);
+
+planetGroup.add(atmosphere);
+
+// Stars around the planet
+const starPositions = [];
+
+for (let i = 0; i < 700; i++) {
+    starPositions.push(
+        (Math.random() - 0.5) * 18,
+        (Math.random() - 0.5) * 12,
+        (Math.random() - 0.5) * 8
+    );
+}
+
+const starGeometry = new THREE.BufferGeometry();
+
+starGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(starPositions, 3)
+);
+
+const stars = new THREE.Points(
+    starGeometry,
+    new THREE.PointsMaterial({
+        color: 0xdccaff,
+        size: 0.025,
+        transparent: true,
+        opacity: 0.85
+    })
+);
+
+scene.add(stars);
+
+// Planet starts invisible
+planetGroup.visible = false;
+planetGroup.scale.set(0.001, 0.001, 0.001);
+
+let targetScale = 0;
 
 async function startMagic() {
     button.disabled = true;
-    status.textContent = "Loading magical powers... ✨";
+    status.textContent = "Loading the magic... ✨";
 
     try {
         const stream = await navigator.mediaDevices.getUserMedia({
             video: {
                 facingMode: "user",
-                width: { ideal: 1920 },
-                height: { ideal: 1080 },
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
                 frameRate: { ideal: 30 }
             },
             audio: false
         });
 
         video.srcObject = stream;
-
-        await new Promise(resolve => {
-            video.onloadedmetadata = resolve;
-        });
-
         await video.play();
-
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
 
         const vision = await FilesetResolver.forVisionTasks(
             "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
@@ -151,7 +240,7 @@ async function startMagic() {
             }
         );
 
-        status.textContent = "Show your hands to the camera! 🌷";
+        status.textContent = "🙌 Lift both hands to summon Earth!";
         button.textContent = "✨ Magic activated ✨";
 
         requestAnimationFrame(detectHands);
@@ -163,175 +252,7 @@ async function startMagic() {
     }
 }
 
-// Draw one magical petal
-function drawPetal(size, color1, color2) {
-    const gradient = ctx.createLinearGradient(
-        0, -size, 0, size
-    );
-
-    gradient.addColorStop(0, "#ffffff");
-    gradient.addColorStop(0.3, color1);
-    gradient.addColorStop(1, color2);
-
-    ctx.fillStyle = gradient;
-    ctx.beginPath();
-    ctx.ellipse(
-        0, -size * 0.65,
-        size * 0.34, size * 0.68,
-        0, 0, Math.PI * 2
-    );
-    ctx.fill();
-}
-
-// Draw the magical flower
-function drawFlower(x, y, time, growth) {
-    const pulse = 1 + Math.sin(time / 250) * 0.07;
-    const size = 25 * pulse * growth;
-    const rotation = time / 1800;
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rotation);
-
-    // Large magical glow
-    ctx.globalAlpha = 0.35;
-    ctx.fillStyle = "#d95cff";
-    ctx.shadowColor = "#ec65ff";
-    ctx.shadowBlur = 35;
-
-    ctx.beginPath();
-    ctx.arc(0, 0, size * 1.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.globalAlpha = 1;
-
-    // Outer petals
-    ctx.shadowColor = "#f56bff";
-    ctx.shadowBlur = 22;
-
-    for (let i = 0; i < 10; i++) {
-        ctx.save();
-        ctx.rotate(i * Math.PI * 2 / 10);
-        drawPetal(size, "#ffb2f3", "#a84aff");
-        ctx.restore();
-    }
-
-    // Inner petals
-    for (let i = 0; i < 8; i++) {
-        ctx.save();
-        ctx.rotate(i * Math.PI * 2 / 8 + 0.2);
-        ctx.scale(0.65, 0.65);
-        drawPetal(size, "#ffffff", "#ed72e9");
-        ctx.restore();
-    }
-
-    // Bright golden center
-    ctx.shadowColor = "#fff5a0";
-    ctx.shadowBlur = 25;
-
-    const center = ctx.createRadialGradient(
-        0, 0, 1, 0, 0, size * 0.3
-    );
-
-    center.addColorStop(0, "#ffffff");
-    center.addColorStop(0.5, "#fff5a0");
-    center.addColorStop(1, "#ffb83d");
-
-    ctx.fillStyle = center;
-    ctx.beginPath();
-    ctx.arc(0, 0, size * 0.27, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Tiny glowing dots around the flower
-    for (let i = 0; i < 8; i++) {
-        const angle = time / 900 + i * Math.PI / 4;
-        const distance = size * 1.15;
-
-        ctx.fillStyle = "#fff6bc";
-        ctx.shadowBlur = 15;
-        ctx.beginPath();
-        ctx.arc(
-            Math.cos(angle) * distance,
-            Math.sin(angle) * distance,
-            2.5 * growth,
-            0, Math.PI * 2
-        );
-        ctx.fill();
-    }
-
-    ctx.restore();
-}
-
-// Add floating magical particles
-function createParticles(x, y) {
-    for (let i = 0; i < 3; i++) {
-        particles.push({
-            x: x + (Math.random() - 0.5) * 35,
-            y: y + (Math.random() - 0.5) * 35,
-            vx: (Math.random() - 0.5) * 1.5,
-            vy: -Math.random() * 1.8 - 0.3,
-            life: 1,
-            size: Math.random() * 4 + 2,
-            color: Math.random() > 0.5
-                ? "#ffb7f4" : "#c69aff"
-        });
-    }
-
-    if (particles.length > 250) {
-        particles.splice(0, particles.length - 250);
-    }
-}
-
-// Draw floating particles
-function drawParticles() {
-    for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-
-        p.x += p.vx;
-        p.y += p.vy;
-        p.life -= 0.012;
-
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, p.life);
-        ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 18;
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.restore();
-
-        if (p.life <= 0) {
-            particles.splice(i, 1);
-        }
-    }
-}
-
-// Draw four-point magical stars
-function drawStar(x, y, size, alpha) {
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = "#fff6c9";
-    ctx.shadowColor = "#ffffff";
-    ctx.shadowBlur = 18;
-
-    ctx.beginPath();
-    ctx.moveTo(x, y - size);
-    ctx.quadraticCurveTo(x + size * 0.15, y - size * 0.15,
-                         x + size, y);
-    ctx.quadraticCurveTo(x + size * 0.15, y + size * 0.15,
-                         x, y + size);
-    ctx.quadraticCurveTo(x - size * 0.15, y + size * 0.15,
-                         x - size, y);
-    ctx.quadraticCurveTo(x - size * 0.15, y - size * 0.15,
-                         x, y - size);
-    ctx.fill();
-
-    ctx.restore();
-}
-
+// Detect raised hands
 function detectHands() {
     if (!handLandmarker || video.readyState < 2) {
         requestAnimationFrame(detectHands);
@@ -340,73 +261,88 @@ function detectHands() {
 
     const now = performance.now();
 
-    // Detect hands whenever a new video frame arrives
     if (video.currentTime !== lastVideoTime) {
         lastVideoTime = video.currentTime;
 
         const results = handLandmarker.detectForVideo(video, now);
-        detectedHands = results.landmarks || [];
-    }
+        const hands = results.landmarks || [];
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const twoHandsRaised =
+            hands.length === 2 &&
+            hands.every(hand => {
+                const wrist = hand[0];
+                const middleTip = hand[12];
 
-    if (detectedHands.length > 0) {
-        status.textContent = "Magic flowers are growing! 🌸";
-
-        detectedHands.forEach((hand, handIndex) => {
-            tips.forEach((tip, tipIndex) => {
-                const point = hand[tip];
-
-                const x = point.x * canvas.width;
-                const y = point.y * canvas.height;
-
-                const key = handIndex + "-" + tipIndex;
-
-                if (!flowerBirth[key]) {
-                    flowerBirth[key] = now;
-                }
-
-                // Flower grows when it first appears
-                const growth = Math.min(
-                    1, (now - flowerBirth[key]) / 650
-                );
-
-                drawFlower(x, y, now, growth);
-
-                if (now - lastParticleTime > 75) {
-                    createParticles(x, y);
-                }
-
-                // Extra floating stars
-                for (let i = 0; i < 3; i++) {
-                    const angle = now / 600 + i * 2.1 + tipIndex;
-                    const distance = 45 + Math.sin(now / 300 + i) * 12;
-
-                    const sx = x + Math.cos(angle) * distance;
-                    const sy = y + Math.sin(angle) * distance;
-
-                    drawStar(
-                        sx, sy,
-                        4 + Math.sin(now / 150 + i) * 2,
-                        0.5 + Math.sin(now / 200 + i) * 0.4
-                    );
-                }
+                return middleTip.y < wrist.y - 0.08;
             });
-        });
 
-        lastParticleTime = now;
-    } else {
-        status.textContent = "Show your hands to grow flowers 🌱";
-        flowerBirth = {};
+        if (twoHandsRaised) {
+            if (!visible) {
+                visible = true;
+                targetScale = 1;
+                planetGroup.visible = true;
+                status.textContent = "🌍 The Earth has appeared! Move your hands!";
+            }
+
+            // Average position of both hands
+            const centerX = (hands[0][9].x + hands[1][9].x) / 2;
+            const centerY = (hands[0][9].y + hands[1][9].y) / 2;
+
+            if (previousCenter) {
+                const dx = centerX - previousCenter.x;
+                const dy = centerY - previousCenter.y;
+
+                planetGroup.rotation.y += dx * 5;
+                planetGroup.rotation.x += dy * 5;
+            }
+
+            previousCenter = { x: centerX, y: centerY };
+
+        } else {
+            previousCenter = null;
+
+            if (!visible) {
+                status.textContent = "🙌 Lift both hands to summon Earth!";
+            } else {
+                status.textContent = "🌍 Move both hands to rotate the planet!";
+            }
+        }
     }
-
-    drawParticles();
 
     requestAnimationFrame(detectHands);
 }
 
-button.addEventListener("click", startMagic);
-</script>
+// Animation
+function animate() {
+    requestAnimationFrame(animate);
 
+    // Smooth appearance
+    const desired = visible ? 1 : 0.001;
+
+    planetGroup.scale.x += (desired - planetGroup.scale.x) * 0.035;
+    planetGroup.scale.y += (desired - planetGroup.scale.y) * 0.035;
+    planetGroup.scale.z += (desired - planetGroup.scale.z) * 0.035;
+
+    // Gentle automatic rotation
+    earth.rotation.y += 0.0015;
+
+    stars.rotation.y += 0.0002;
+
+    renderer.render(scene, camera3D);
+}
+
+animate();
+
+// Adapt to screen size
+window.addEventListener("resize", () => {
+    camera3D.aspect = window.innerWidth / window.innerHeight;
+    camera3D.updateProjectionMatrix();
+
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+button.addEventListener("click", startMagic);
+
+</script>
 </body>
 </html>
